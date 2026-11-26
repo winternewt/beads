@@ -102,7 +102,7 @@ func runDuplicate(cmd *cobra.Command, args []string) error {
 	}
 
 	if storeIsRemoteBackend(store) {
-		if err := markClosedWithEdgeRemote(ctx, store, actor, duplicateID, canonicalID, types.DepDuplicates); err != nil {
+		if err := markClosedWithEdgeRemote(ctx, store, actor, duplicateID, canonicalID, types.DepDuplicates, "duplicate of "+canonicalID); err != nil {
 			if remoteMarkCloseRefused(err) {
 				return fmt.Errorf("failed to close duplicate: %w", err)
 			}
@@ -121,7 +121,7 @@ func runDuplicate(cmd *cobra.Command, args []string) error {
 
 		// Close the duplicate issue through the lifecycle operation so it records
 		// the complete closure state.
-		if err := store.CloseIssue(ctx, duplicateID, "", actor, ""); err != nil {
+		if err := store.CloseIssue(ctx, duplicateID, "duplicate of "+canonicalID, actor, ""); err != nil {
 			return fmt.Errorf("failed to close duplicate: %w", err)
 		}
 	}
@@ -181,7 +181,7 @@ func runSupersede(cmd *cobra.Command, args []string) error {
 	}
 
 	if storeIsRemoteBackend(store) {
-		if err := markClosedWithEdgeRemote(ctx, store, actor, oldID, newID, types.DepSupersedes); err != nil {
+		if err := markClosedWithEdgeRemote(ctx, store, actor, oldID, newID, types.DepSupersedes, "superseded by "+newID); err != nil {
 			if remoteMarkCloseRefused(err) {
 				return fmt.Errorf("failed to close superseded issue: %w", err)
 			}
@@ -200,7 +200,7 @@ func runSupersede(cmd *cobra.Command, args []string) error {
 
 		// Close the superseded issue through the lifecycle operation so it records
 		// the complete closure state.
-		if err := store.CloseIssue(ctx, oldID, "", actor, ""); err != nil {
+		if err := store.CloseIssue(ctx, oldID, "superseded by "+newID, actor, ""); err != nil {
 			return fmt.Errorf("failed to close superseded issue: %w", err)
 		}
 	}
@@ -232,7 +232,7 @@ func runSupersede(cmd *cobra.Command, args []string) error {
 // is refused by the client's capability preflight before the batch is sent:
 // the handshake and the id resolution have read from it, but nothing is
 // written.
-func markClosedWithEdgeRemote(ctx context.Context, st storage.DoltStorage, actor, src, dst string, depType types.DependencyType) error {
+func markClosedWithEdgeRemote(ctx context.Context, st storage.DoltStorage, actor, src, dst string, depType types.DependencyType, reason string) error {
 	applier, err := st.BatchApplier()
 	if err != nil {
 		return err
@@ -247,6 +247,7 @@ func markClosedWithEdgeRemote(ctx context.Context, st storage.DoltStorage, actor
 			}},
 			{Kind: publicops.ItemClose, Close: &publicops.CloseItem{
 				Target: publicops.Ref{ID: src},
+				Reason: reason,
 				Force:  true,
 			}},
 		},
